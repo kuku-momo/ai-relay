@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI中转站怎么选 · API中转站接入指南（base_url / 计费 / 稳定性）</title>
+<meta name="description" content="AI中转站的选型与接入说明：base_url 怎么填、API Key 怎么生成、按量计费与故障切换怎么看，附 Claude Code、Codex、OpenAI 兼容客户端的配置示例。">
+<meta name="keywords" content="AI中转站,API中转站,AI中转站怎么选,api relay,base_url,Claude Code 接入,Codex 接入,破甲中转站">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://kuku-momo.github.io/ai-relay/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI中转站怎么选 · API中转站接入指南（base_url / 计费 / 稳定性）">
+<meta property="og:description" content="AI中转站的选型与接入说明：base_url 怎么填、API Key 怎么生成、按量计费与故障切换怎么看，附 Claude Code、Codex、OpenAI 兼容客户端的配置示例。">
+<meta property="og:url" content="https://kuku-momo.github.io/ai-relay/">
+<meta name="twitter:card" content="summary">
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.8 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#0b1220;color:#dbeafe}
+.wrap{max-width:780px;margin:0 auto;padding:40px 22px 70px}
+nav{font-size:14px;color:#7f93b5;margin-bottom:26px}
+nav a{color:#67a4ff;text-decoration:none;margin-right:14px}
+h1{font-size:28px;line-height:1.35;margin-bottom:12px;letter-spacing:-.01em}
+.lead{color:#a9bad4;font-size:16px;margin-bottom:26px}
+h2{font-size:20px;margin:32px 0 10px;padding-top:14px;border-top:1px solid #1c2740}
+h3{font-size:16px;margin:20px 0 6px;color:#c7d7f0}
+p{margin:10px 0;color:#c2d0e6}
+ul,ol{margin:10px 0 10px 22px;color:#c2d0e6}
+li{margin:6px 0}
+code{background:#141f36;border:1px solid #1e2c49;border-radius:5px;padding:1px 6px;font-size:14px;color:#8fb8ff}
+pre{background:#101a2e;border:1px solid #1e2c49;border-radius:10px;padding:14px;overflow-x:auto;margin:14px 0}
+pre code{background:none;border:0;color:#cfe0ff;font-size:13px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid #1e2c49;padding:8px 10px;text-align:left}
+th{background:#101a2e;color:#a9bad4}
+.cta{display:block;background:linear-gradient(135deg,#2f6bff,#6b46ff);color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:600;text-align:center;margin:24px 0}
+.note{background:#0f1a2c;border-left:3px solid #2f6bff;border-radius:0 8px 8px 0;padding:11px 15px;margin:14px 0;color:#a9bad4;font-size:15px}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid #1c2740;color:#6b7f9e;font-size:13px}
+footer a{color:#67a4ff;text-decoration:none;margin-right:12px}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"Article","headline":"AI中转站怎么选 · API中转站接入指南","inLanguage":"zh-CN","author":{"@type":"Organization","name":"社区文档"},"mainEntityOfPage":{"@type":"WebPage","@id":"https://kuku-momo.github.io/ai-relay/"}}</script>
+</head>
+<body><div class="wrap">
+<nav><a href="./../">首页</a><a href="./../setup/">接入配置</a><a href="./../claude-code/">Claude Code</a><a href="./../faq/">常见问题</a><a href="https://ai.tt2066.top/guide/">官方文档</a></nav>
+<h1>AI 中转站与 API 中转站：从选型到跑通第一条请求</h1>
+<p class="lead">自建模型链路成本高，直连官方又要处理额度、区域和并发。中转站把这件事压缩成两行配置：一个 base_url，一个 API Key。这篇把它讲清楚——怎么选、怎么填、坏了怎么查。</p>
+
+<h2>中转站到底在替你做什么</h2>
+<p>它本质是一个兼容层：上游接多家模型供应商，下游对你的客户端暴露 OpenAI 或 Anthropic 的接口形状。你的代码不用改，只换 <code>base_url</code> 和 key。</p>
+<p>三个真实收益，按重要性排：</p>
+<ul>
+<li><b>协议统一</b>：同一个 key 既能给只认 <code>/v1/chat/completions</code> 的工具用，也能给只认 <code>/v1/messages</code> 的 Claude Code 用。</li>
+<li><b>故障切换</b>：上游某个通道掉线时自动换路，客户端只看到一次重试，不会整条链路挂掉。</li>
+<li><b>用量可查</b>：按请求和 token 记账，而不是月底对着一张看不懂的账单猜。</li>
+</ul>
+
+<h2>选型时真正该问的四个问题</h2>
+<table>
+<tr><th>问题</th><th>为什么关键</th><th>怎么验</th></tr>
+<tr><td>支持哪些协议形状</td><td>决定你能不能用 Claude Code / Codex 这类只认一种格式的客户端</td><td>问对方 <code>/v1/models</code> 和 <code>/v1/messages</code> 是否都在</td></tr>
+<tr><td>计费按什么算</td><td>按次还是按 token，差一个数量级</td><td>看控制台有没有输入/输出 token 分开记账</td></tr>
+<tr><td>失败怎么表现</td><td>是直接 500，还是带重试与冷却</td><td>断网或超时压测一次，看返回码分布</td></tr>
+<tr><td>key 能不能分权</td><td>一个 key 全线通用，泄露就是全损</td><td>看能否按客户端签发独立 key</td></tr>
+</table>
+
+<h2>四步跑通</h2>
+<ol>
+<li>注册并生成 API Key（只显示一次，立刻存好）；</li>
+<li>把客户端的 base_url 设成 <code>https://ai.tt2066.top/v1</code>；</li>
+<li>model 填你账号里已启用的模型名；</li>
+<li>先用一条 curl 验证链路，再去调客户端。</li>
+</ol>
+<pre><code>curl https://ai.tt2066.top/v1/models \
+  -H "Authorization: Bearer $RELAY_KEY"</code></pre>
+<p>返回模型列表就说明 key、域名、路径三样都对。这条命令能把 80% 的「客户端连不上」直接定位成客户端配置问题。</p>
+
+<h2>常见误判</h2>
+<div class="note">base_url 少了 <code>/v1</code> 是最常见的 404 来源。客户端会自动在后面拼 <code>/chat/completions</code>，你只要把 <code>/v1</code> 留在 base 里。</div>
+<ul>
+<li><b>401</b>：key 复制不全或被吊销，不是余额问题。</li>
+<li><b>403</b>：模型没在账号里启用，或该 key 没有这个模型的权限。</li>
+<li><b>429</b>：并发或速率到顶，退避重试，别继续加压。</li>
+</ul>
+
+<a class="cta" href="https://ai.tt2066.top/">打开 AI 中转站</a>
+<p>各客户端的逐项配置见 <a href="./setup/">接入配置</a>，Claude Code 单独一篇在 <a href="./claude-code/">这里</a>。</p>
+<footer><a href="./../">首页</a><a href="./../setup/">接入配置</a><a href="./../faq/">常见问题</a><a href="https://ai.tt2066.top/">AI 中转站</a><p style="margin-top:8px">本页为社区维护的接入说明，产品与账号以 ai.tt2066.top 为准。</p></footer>
+</div></body></html>
