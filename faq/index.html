@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AI 中转站常见问题：计费、稳定、封号、速度与合规</title>
+<meta name="description" content="中转站用户最常问的 10 个问题：按什么计费、掉线怎么办、速度受什么影响、key 怎么分权、和自建比成本差多少。">
+<meta name="keywords" content="AI中转站 常见问题,API中转 计费,中转站稳定吗,api relay faq">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://kuku-momo.github.io/ai-relay/faq/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="AI 中转站常见问题：计费、稳定、封号、速度与合规">
+<meta property="og:description" content="中转站用户最常问的 10 个问题：按什么计费、掉线怎么办、速度受什么影响、key 怎么分权、和自建比成本差多少。">
+<meta property="og:url" content="https://kuku-momo.github.io/ai-relay/faq/">
+<meta name="twitter:card" content="summary">
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.8 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#0b1220;color:#dbeafe}
+.wrap{max-width:780px;margin:0 auto;padding:40px 22px 70px}
+nav{font-size:14px;color:#7f93b5;margin-bottom:26px}
+nav a{color:#67a4ff;text-decoration:none;margin-right:14px}
+h1{font-size:28px;line-height:1.35;margin-bottom:12px;letter-spacing:-.01em}
+.lead{color:#a9bad4;font-size:16px;margin-bottom:26px}
+h2{font-size:20px;margin:32px 0 10px;padding-top:14px;border-top:1px solid #1c2740}
+h3{font-size:16px;margin:20px 0 6px;color:#c7d7f0}
+p{margin:10px 0;color:#c2d0e6}
+ul,ol{margin:10px 0 10px 22px;color:#c2d0e6}
+li{margin:6px 0}
+code{background:#141f36;border:1px solid #1e2c49;border-radius:5px;padding:1px 6px;font-size:14px;color:#8fb8ff}
+pre{background:#101a2e;border:1px solid #1e2c49;border-radius:10px;padding:14px;overflow-x:auto;margin:14px 0}
+pre code{background:none;border:0;color:#cfe0ff;font-size:13px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid #1e2c49;padding:8px 10px;text-align:left}
+th{background:#101a2e;color:#a9bad4}
+.cta{display:block;background:linear-gradient(135deg,#2f6bff,#6b46ff);color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:600;text-align:center;margin:24px 0}
+.note{background:#0f1a2c;border-left:3px solid #2f6bff;border-radius:0 8px 8px 0;padding:11px 15px;margin:14px 0;color:#a9bad4;font-size:15px}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid #1c2740;color:#6b7f9e;font-size:13px}
+footer a{color:#67a4ff;text-decoration:none;margin-right:12px}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"zh-CN","mainEntity":[{"@type":"Question","name":"中转站按次还是按 token 计费？","acceptedAnswer":{"@type":"Answer","text":"主流做法是按输入与输出 token 分别计费，比按次更贴近实际成本。"}},{"@type":"Question","name":"上游挂了会看到什么？","acceptedAnswer":{"@type":"Answer","text":"正常实现会自动切换线路并重试，客户端只感觉到稍慢；连续 5xx 才说明整条通道不可用。"}},{"@type":"Question","name":"为什么要给每个客户端单独的 key？","acceptedAnswer":{"@type":"Answer","text":"便于单独吊销和分别统计用量，避免一个 key 泄露造成全损。"}},{"@type":"Question","name":"base_url 要不要带 /v1？","acceptedAnswer":{"@type":"Answer","text":"OpenAI 兼容客户端要带 /v1；Anthropic 兼容客户端（如 Claude Code）不带，客户端会自己拼 /v1/messages。"}}]}</script>
+</head>
+<body><div class="wrap">
+<nav><a href="./../">首页</a><a href="./../setup/">接入配置</a><a href="./../claude-code/">Claude Code</a><a href="./../faq/">常见问题</a><a href="https://ai.tt2066.top/guide/">官方文档</a></nav>
+<h1>常见问题</h1>
+<p class="lead">把实际会遇到的十个问题列清楚，省掉来回问。</p>
+
+<h2>计费</h2>
+<h3>按次还是按 token？</h3>
+<p>主流做法是按输入/输出 token 分别计费，比按次公平得多——一次长上下文请求和一次「你好」不是一个量级。看控制台是否分开记账即可判断。</p>
+<h3>为什么我的账单比官方贵？</h3>
+<p>中转站本身有运营成本，单价通常略高于官方直连；省下的是账号、支付和网络的门槛。如果你的量很大，直连更划算；如果是零散调用和工具实验，中转更省事。</p>
+
+<h2>稳定性</h2>
+<h3>上游挂了我会看到什么？</h3>
+<p>正常实现会自动切路并重试，你在客户端只看到慢一点。连续 5xx 才说明整条通道不可用。</p>
+<h3>429 是我的问题还是平台的问题？</h3>
+<p>两者都有可能。先在控制台看是不是自己多个客户端共用一个 key 打满了并发，再看平台公告。</p>
+
+<h2>安全</h2>
+<h3>key 能不能分权？</h3>
+<p>要按客户端签发独立 key：一个跑 Claude Code、一个跑本地脚本。泄露时只吊销那一个。</p>
+<h3>请求内容会被留吗？</h3>
+<p>这是选平台时必须问清的一条，不同平台政策不同，别默认。敏感数据不要经第三方链路。</p>
+
+<h2>性能</h2>
+<h3>速度受什么影响？</h3>
+<p>三段：你的网络到中转节点、节点到上游、上游本身的排队。前两段是平台可控的，第三段谁都控不了。</p>
+<h3>流式输出会不会被缓冲？</h3>
+<p>好的实现是逐块转发、不攒完再发。测试方法：看第一个 token 的到达时间，不是总耗时。</p>
+
+<h2>合规边界</h2>
+<p>工具本身是中性的，用它做什么由你负责。涉及自动化攻击、绕过他人系统保护的用法，在很多司法辖区是违法的，平台条款通常也明确禁止。这条不是免责声明，是选型和长期使用前该想清楚的事。</p>
+
+<a class="cta" href="https://ai.tt2066.top/">打开中转站</a>
+<footer><a href="./../">首页</a><a href="./../setup/">接入配置</a><a href="./../faq/">常见问题</a><a href="https://ai.tt2066.top/">AI 中转站</a><p style="margin-top:8px">本页为社区维护的接入说明，产品与账号以 ai.tt2066.top 为准。</p></footer>
+</div></body></html>
