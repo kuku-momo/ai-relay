@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude Code 用中转站：ANTHROPIC_BASE_URL 配置与常见报错</title>
+<meta name="description" content="Claude Code 接入 API 中转站的完整配置：ANTHROPIC_BASE_URL 与 ANTHROPIC_AUTH_TOKEN 怎么设，/v1/messages 与 OpenAI 协议的差异，401/403/模型不存在怎么排查。">
+<meta name="keywords" content="Claude Code 中转,ANTHROPIC_BASE_URL,claude code 配置,claude api 中转,api relay claude">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://kuku-momo.github.io/ai-relay/claude-code/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Claude Code 用中转站：ANTHROPIC_BASE_URL 配置与常见报错">
+<meta property="og:description" content="Claude Code 接入 API 中转站的完整配置：ANTHROPIC_BASE_URL 与 ANTHROPIC_AUTH_TOKEN 怎么设，/v1/messages 与 OpenAI 协议的差异，401/403/模型不存在怎么排查。">
+<meta property="og:url" content="https://kuku-momo.github.io/ai-relay/claude-code/">
+<meta name="twitter:card" content="summary">
+<style>*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.8 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif;background:#0b1220;color:#dbeafe}
+.wrap{max-width:780px;margin:0 auto;padding:40px 22px 70px}
+nav{font-size:14px;color:#7f93b5;margin-bottom:26px}
+nav a{color:#67a4ff;text-decoration:none;margin-right:14px}
+h1{font-size:28px;line-height:1.35;margin-bottom:12px;letter-spacing:-.01em}
+.lead{color:#a9bad4;font-size:16px;margin-bottom:26px}
+h2{font-size:20px;margin:32px 0 10px;padding-top:14px;border-top:1px solid #1c2740}
+h3{font-size:16px;margin:20px 0 6px;color:#c7d7f0}
+p{margin:10px 0;color:#c2d0e6}
+ul,ol{margin:10px 0 10px 22px;color:#c2d0e6}
+li{margin:6px 0}
+code{background:#141f36;border:1px solid #1e2c49;border-radius:5px;padding:1px 6px;font-size:14px;color:#8fb8ff}
+pre{background:#101a2e;border:1px solid #1e2c49;border-radius:10px;padding:14px;overflow-x:auto;margin:14px 0}
+pre code{background:none;border:0;color:#cfe0ff;font-size:13px}
+table{border-collapse:collapse;width:100%;margin:14px 0;font-size:14px}
+th,td{border:1px solid #1e2c49;padding:8px 10px;text-align:left}
+th{background:#101a2e;color:#a9bad4}
+.cta{display:block;background:linear-gradient(135deg,#2f6bff,#6b46ff);color:#fff;text-decoration:none;padding:13px 20px;border-radius:10px;font-weight:600;text-align:center;margin:24px 0}
+.note{background:#0f1a2c;border-left:3px solid #2f6bff;border-radius:0 8px 8px 0;padding:11px 15px;margin:14px 0;color:#a9bad4;font-size:15px}
+footer{margin-top:44px;padding-top:18px;border-top:1px solid #1c2740;color:#6b7f9e;font-size:13px}
+footer a{color:#67a4ff;text-decoration:none;margin-right:12px}</style>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"HowTo","name":"Claude Code 接入 API 中转站","inLanguage":"zh-CN","step":[{"@type":"HowToStep","position":1,"name":"设置 ANTHROPIC_BASE_URL","text":"填中转站域名，不带 /v1"},{"@type":"HowToStep","position":2,"name":"设置 ANTHROPIC_AUTH_TOKEN","text":"填中转站生成的 key"},{"@type":"HowToStep","position":3,"name":"自检","text":"curl 请求 /v1/messages 确认返回 content"}]}</script>
+</head>
+<body><div class="wrap">
+<nav><a href="./../">首页</a><a href="./../setup/">接入配置</a><a href="./../claude-code/">Claude Code</a><a href="./../faq/">常见问题</a><a href="https://ai.tt2066.top/guide/">官方文档</a></nav>
+<h1>Claude Code 接中转站：两个环境变量，一次自检</h1>
+<p class="lead">Claude Code 只认 Anthropic 的 /v1/messages。中转站同时提供两种协议形状，所以它能在不改代码的前提下替换上游。配置只有两个环境变量。</p>
+
+<h2>配置</h2>
+<pre><code>export ANTHROPIC_BASE_URL="https://ai.tt2066.top"
+export ANTHROPIC_AUTH_TOKEN="你的中转站 key"</code></pre>
+<p>把这两行写进 shell 的启动文件（<code>~/.zshrc</code> / <code>~/.bashrc</code>）或项目里的 <code>.env</code>。Windows 用系统环境变量或 PowerShell 的 <code>$env:ANTHROPIC_BASE_URL</code>。</p>
+
+<h2>为什么 base 不带 /v1</h2>
+<p>Anthropic SDK 会在 base 后面自己拼 <code>/v1/messages</code>。你在 base 里再加 <code>/v1</code>，最终路径会变成 <code>/v1/v1/messages</code> → 404。这跟 OpenAI 客户端的习惯正好相反。</p>
+
+<h2>自检</h2>
+<pre><code>curl -s https://ai.tt2066.top/v1/messages \
+  -H "x-api-key: $ANTHROPIC_AUTH_TOKEN" \
+  -H "anthropic-version: 2023-06-01" \
+  -H "content-type: application/json" \
+  -d '{"model":"your-model","max_tokens":32,"messages":[{"role":"user","content":"ping"}]}'</code></pre>
+<p>返回 JSON 里有 <code>content</code> 就说明链路通了。</p>
+
+<h2>报错怎么查</h2>
+<ul>
+<li><b>404</b>：base 多了 <code>/v1</code>，或中转站没开 Anthropic 协议。</li>
+<li><b>401</b>：header 用错了。Anthropic 侧用 <code>x-api-key</code>，不是 <code>Authorization: Bearer</code>；有些客户端用 <code>ANTHROPIC_AUTH_TOKEN</code> 自动转换，混用会失败。</li>
+<li><b>403 / model not found</b>：模型名不是账号里已启用的那个，改 model 字段。</li>
+<li><b>429</b>：并发打满。Claude Code 会并行发多个请求，多开窗口时注意。</li>
+</ul>
+
+<div class="note">Claude Code 的 token 消耗比普通对话大（要带上下文和工具定义）。接中转站之前先看控制台的按 token 计费方式，不然第一次跑就超预算。</div>
+
+<h2>和 OpenAI 兼容客户端的区别</h2>
+<table>
+<tr><th></th><th>Claude Code</th><th>OpenAI 兼容客户端</th></tr>
+<tr><td>路径</td><td><code>/v1/messages</code></td><td><code>/v1/chat/completions</code></td></tr>
+<tr><td>鉴权头</td><td><code>x-api-key</code></td><td><code>Authorization: Bearer</code></td></tr>
+<tr><td>base 是否带 /v1</td><td>不带</td><td>带</td></tr>
+</table>
+
+<a class="cta" href="https://ai.tt2066.top/">去中转站拿 Key</a>
+<p>其他客户端的配置看 <a href="./../setup/">接入配置</a>。</p>
+<footer><a href="./../">首页</a><a href="./../setup/">接入配置</a><a href="./../faq/">常见问题</a><a href="https://ai.tt2066.top/">AI 中转站</a><p style="margin-top:8px">本页为社区维护的接入说明，产品与账号以 ai.tt2066.top 为准。</p></footer>
+</div></body></html>
