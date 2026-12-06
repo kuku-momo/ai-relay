@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://opkeji9999.github.io/ai-relay/sitemap.xml
